@@ -20,6 +20,7 @@
 #include <QGroupBox>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QAction>
 
 
 #define MAKE_ISO_COMMAND        QString("genisoimage")
