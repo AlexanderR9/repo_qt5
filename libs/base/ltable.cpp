@@ -96,7 +96,7 @@ void LTable::createTableItem(QTableWidget *table, int row, int col, const QStrin
     QTableWidgetItem *item = new QTableWidgetItem(text);
     item->setFlags(Qt::ItemFlags(flags));
     item->setTextAlignment(align);
-    item->setTextColor(c);
+    item->setForeground(QBrush(c));
     table->setItem(row, col, item);
 }
 void LTable::resizeTableContents(QTableWidget *table)
@@ -121,7 +121,7 @@ void LTable::setTableTextRowColor(QTableWidget *table, int row, const QColor &c)
     if (!table) return;
     if (row < 0 || row >= table->rowCount()) return;
     for (int i=0; i<table->columnCount(); i++)
-        if (table->item(row, i)) table->item(row, i)->setTextColor(c);
+        if (table->item(row, i)) table->item(row, i)->setForeground(QBrush(c));
 }
 void LTable::clearAllItemsText(QTableWidget *table)
 {

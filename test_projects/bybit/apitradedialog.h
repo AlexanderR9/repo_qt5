@@ -29,7 +29,7 @@ struct TradeOperationData
 
     bool invalidType() const {return (order_type < totBuyLimit);}
     bool invalid() const {return (invalidType() || lot_size < 0.1 || asset_price<=0 || strike <= 0 || ticker.trimmed().isEmpty());}
-    QString toStr() const {return QString("TradeOperationData: order_type=%1, lots=%2, price=%3").arg(order_type).arg(lot_size).arg(award);}
+    QString toStr() const {return QString("TradeOperationData: order_type=%1, lots=%2, asset_price=%3, award=%4").arg(order_type).arg(lot_size).arg(asset_price).arg(award);}
 
     bool isCall() const {return (type.trimmed().toLower() == "call");}
     bool downKind() const {return (order_type == totBuyLimit || order_type == totStopLoss);}

@@ -832,7 +832,32 @@ void BB_OptionPositionsPage::fillOrdersTable(const QJsonArray &j_arr)
 void BB_OptionPositionsPage::slotOrderModify()
 {
     qDebug("BB_OptionPositionsPage::slotOrderModify()");
-    BB_PositionsPage::slotOrderModify();
+
+    //BB_PositionsPage::slotOrderModify();
+    TradeOperationData data(totModify);
+    prepareReqOrderData(data);
+    if (data.invalidType()) return;
+
+    QString saved_id = data.custom_id;
+    qDebug()<<data.toStr();
+    qDebug()<<data.custom_id;
+
+
+    // start dialog
+    APILinearModifyDialog d(data, this);
+    d.exec();
+    if (d.isApply())
+    {
+        qDebug()<<QString("d.isApply(OPTION_MODIFY):  new limit price %1").arg(data.asset_price);
+        qDebug()<<data.toStr();
+        data.custom_id = saved_id;
+        sendTradeReq(data);
+    }
+    else
+    {
+        qDebug("canceled operation [OPTION_MODIFY]");
+        emit signalError("Operation canceled! [OPTION_MODIFY]");
+    }
 
 }
 void BB_OptionPositionsPage::slotOrderCancel()

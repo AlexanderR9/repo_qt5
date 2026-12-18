@@ -25,6 +25,7 @@
 #include <QMenu>
 #include <QLineEdit>
 #include <QGuiApplication>
+#include <QStylePainter>
 
 
 //LSimpleWidget
@@ -473,7 +474,7 @@ void LListWidgetBox::setRowColor(quint16 i, QString s_color)
 void LListWidgetBox::setRowTextColor(quint16 i, QString s_color)
 {
     if (!m_listWidget || !s_color.contains('#')) return;
-    if (i < m_listWidget->count()) m_listWidget->item(i)->setTextColor(s_color);
+    if (i < m_listWidget->count()) m_listWidget->item(i)->setForeground(QBrush(QColor(s_color)));
 }
 void LListWidgetBox::setSelectionColor(QString bg_color, QString text_color)
 {
@@ -556,7 +557,8 @@ QList<int> LListWidgetBox::selectedRows() const
     if (m_listWidget)
     {
         for (int i=0; i<m_listWidget->count(); i++)
-            if (m_listWidget->isItemSelected(m_listWidget->item(i))) list << i;
+            //if (m_listWidget->isItemSelected(m_listWidget->item(i))) list << i;
+            if (m_listWidget->item(i)->isSelected()) list << i;
     }
     return list;
 }
@@ -820,7 +822,7 @@ void LTreeWidgetBox::setAttrsItem(QTreeWidgetItem *item, QColor tc, int col, boo
             font.setItalic(italic);
             if (size > 0) font.setPointSize(size);
             item->setFont(j, font);
-            item->setTextColor(j, tc);
+            item->setForeground(j, QBrush(tc));
         }
     }
     else
@@ -884,4 +886,46 @@ void LTabWidgetBox::setBorderNone()
     m_tab->setContentsMargins(0, 0, 0, 0);
 }
 
+
+
+// LImagePickerComboBox
+LImagePickerComboBox::LImagePickerComboBox(QWidget *parent)
+    : QComboBox(parent)
+{
+
+}
+QSize LImagePickerComboBox::sizeHint() const
+{
+    QSize hint = QComboBox::sizeHint();
+    hint.setHeight(normalComboHeight());
+    return hint;
+}
+QSize LImagePickerComboBox::minimumSizeHint() const
+{
+    QSize hint = QComboBox::minimumSizeHint();
+    hint.setHeight(normalComboHeight());
+    return hint;
+}
+int LImagePickerComboBox::normalComboHeight() const
+{
+    QStyleOptionComboBox option;
+    initStyleOption(&option);
+    option.currentIcon = QIcon();
+    option.iconSize = QSize();
+
+    QSize sz(0, fontMetrics().height());
+    return style()->sizeFromContents(QStyle::CT_ComboBox, &option, sz, this).height();
+}
+void LImagePickerComboBox::paintEvent(QPaintEvent *e)
+{
+    Q_UNUSED(e);
+
+    QStylePainter painter(this);
+    QStyleOptionComboBox option;
+    initStyleOption(&option);
+    painter.drawComplexControl(QStyle::CC_ComboBox, option);
+
+    option.currentIcon = QIcon();
+    painter.drawControl(QStyle::CE_ComboBoxLabel, option);
+}
 

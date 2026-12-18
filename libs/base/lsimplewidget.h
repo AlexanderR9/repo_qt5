@@ -7,7 +7,7 @@
 #include <QGroupBox>
 #include <QTableWidget>
 #include <QMap>
-
+#include <QComboBox>
 
 class QSplitter;
 class QSettings;
@@ -22,6 +22,7 @@ class QTreeWidgetItem;
 class QTableWidgetItem;
 class QListWidgetItem;
 class QMouseEvent;
+class QPaintEvent;
 
 class LSearch;
 class QLabel;
@@ -313,6 +314,25 @@ public:
 protected:
     QTabWidget    *m_tab;
     void init();
+};
+
+
+
+// раскрывающийся список с парами типа картинка/название,
+// предназначен для выбора некой картинки(иконки).
+class LImagePickerComboBox : public QComboBox
+{
+public:
+    explicit LImagePickerComboBox(QWidget *parent);
+
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+
+protected:
+    int normalComboHeight() const;
+
+    void paintEvent(QPaintEvent*) override;
+
 };
 
 
