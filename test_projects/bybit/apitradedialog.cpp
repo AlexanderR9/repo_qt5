@@ -96,7 +96,6 @@ void APITradeDialog::init()
     this->setWidgetValue(key, genCustomId());
     m_data.custom_id.clear();
 
-
     fillLots();
 }
 void APITradeDialog::fillLots()
@@ -134,6 +133,8 @@ QString APITradeDialog::captionByOrderType(int t)
     {
         case totBuyLimit: return QString("BUY_LIMIT");
         case totSellLimit: return QString("SELL_LIMIT");
+        case totBuyByMarket: return QString("BUY_by_MARKET");
+        case totSellByMarket: return QString("SELL_by_MARKET");
         case totTakeProfit: return QString("TAKE_PROFIT");
         case totStopLoss: return QString("STOP_LOSS");
         case totCancel: return QString("CANCEL_ORDER");
@@ -148,9 +149,13 @@ QString APITradeDialog::iconByOrderType(int t)
 {
     switch (t)
     {
+        case totBuyByMarket:
         case totBuyLimit: return QString(":/icons/images/ball_green.svg");
+
+        case totSellByMarket:
         case totSellLimit:
         case totCancel: return QString(":/icons/images/ball_red.svg");
+
         case totModify: return QString(":/icons/images/ball_yellow.svg");
         case totTakeProfit: return QString(":/icons/images/up.svg");
         case totStopLoss: return QString(":/icons/images/down.svg");
@@ -252,7 +257,7 @@ APILinearTradeDialog::APILinearTradeDialog(TradeOperationData &data, QWidget *pa
     setObjectName(QString("api_linear_trade_dialog_%1").arg(data.order_type));
 
     reinitWidgeys();
-    slotRecalcAwardByDeviation();
+    //slotRecalcAwardByDeviation();
 }
 void APILinearTradeDialog::reinitWidgeys()
 {
@@ -274,14 +279,30 @@ void APILinearTradeDialog::reinitWidgeys()
     sw->edit->setReadOnly(false);
 
     fillLots();
+
+    if (isByMarketType())
+    {
+        removeSimpleWidget("deviation");
+        removeSimpleWidget("require_award");
+    }
+    else slotRecalcAwardByDeviation();
+
+}
+bool APILinearTradeDialog::isByMarketType() const
+{
+    return (m_data.order_type == totBuyByMarket || m_data.order_type == totSellByMarket);
 }
 void APILinearTradeDialog::fillLots()
 {
+    qDebug("APILinearTradeDialog::fillLots()");
     const SimpleWidget *sw = this->widgetByKey("lots");
     sw->comboBox->clear();
 
     float step = 0.01;
-    if (m_data.asset_price < 10) step = 0.5;
+    if (m_data.asset_price < 1) step = 5;
+    else if (m_data.asset_price < 5) step = 1;
+    else if (m_data.asset_price < 10) step = 0.5;
+
     for (int i=1; i<=30; i++)
         sw->comboBox->addItem(QString::number(i*step));
 
@@ -297,12 +318,16 @@ void APILinearTradeDialog::slotApply()
 {
     m_data.custom_id.clear();
     m_data.lot_size = widgetValue("lots").toFloat();
-    m_data.award = widgetValue("require_award").toFloat();
+
+    if (!isByMarketType())
+        m_data.award = widgetValue("require_award").toFloat();
 
     LSimpleDialog::slotApply();
 }
 void APILinearTradeDialog::slotRecalcAwardByDeviation()
 {
+    if (isByMarketType()) return;
+
     qDebug("APILinearTradeDialog::slotRecalcLimitPriceByDeviation()");
     bool ok;
     float dev = this->widgetValue("deviation").toFloat(&ok);
@@ -315,6 +340,16 @@ void APILinearTradeDialog::slotRecalcAwardByDeviation()
     qDebug()<<QString("deviation=%1  cur_price=%2  limit_price=%3").arg(dev).arg(cur_price).arg(limit_price);
     setWidgetValue("require_award", QString::number(limit_price, 'f', 2));
 }
+
+
+quint8 APITradeDialog::precision() const
+{
+    if (m_data.asset_price < 1) return 4;
+    else if (m_data.asset_price < 5) return 3;
+    else if (m_data.asset_price > 100) return 1;
+    return APITradeDialog::precision();
+}
+
 
 
 //APILinearCancelDialog
@@ -423,7 +458,6 @@ void APIPositionControlDialog::reinitWidgeys()
     sw->comboBox->clear();
     sw->comboBox->addItem(QString::number(m_data.lot_size));
 
-
     sw = this->widgetByKey("strike");
     sw->label->setText("Open price");
     sw->edit->setReadOnly(true);
@@ -452,4 +486,16 @@ void APIPositionControlDialog::slotApply()
 
     LSimpleDialog::slotApply();
 }
+
+
+
+// TradeOperationData
+QString TradeOperationData::strOrderType() const
+{
+    if (order_type == totBuyByMarket || order_type == totSellByMarket) return  QString("Market");
+    if (order_type == totBuyLimit || order_type == totSellLimit) return  QString("Limit");
+    return QString("??");
+}
+
+
 

@@ -357,12 +357,13 @@ void BB_PositionsPage::initPopupMenu()
 
 
     ////////////////////////////////////////
+    act_list[0].first = "Set limit price";
     act_list[1].first = "Close by market";
     m_table->popupMenuActivate(act_list);
 
     i_menu = 0;
-    m_table->connectSlotToPopupAction(i_menu, this, SLOT(slotPositionModify())); i_menu++;
-    m_table->connectSlotToPopupAction(i_menu, this, SLOT(slotPositionClose())); i_menu++;
+    m_table->connectSlotToPopupAction(i_menu, this, SLOT(slotPositionSetLimitPrice())); i_menu++;
+    m_table->connectSlotToPopupAction(i_menu, this, SLOT(slotPositionCloseByMarket())); i_menu++;
 
 }
 // colntrol orders
@@ -449,7 +450,10 @@ void BB_PositionsPage::sendTradeReq(const TradeOperationData &data)
     m_reqData->params.insert("symbol", data.ticker);
     m_reqData->params.insert("orderId", data.custom_id);
     if (data.order_type == totModify)
-        m_reqData->params.insert("price", QString::number(data.asset_price, 'f', 2));
+    {
+        quint8 prec = (data.asset_price < 5 ? 4 : 2);
+        m_reqData->params.insert("price", QString::number(data.asset_price, 'f', prec));
+    }
 
     emit signalMsg(m_reqData->toStr());
     m_reqData->outParams();
@@ -476,12 +480,13 @@ void BB_PositionsPage::prepareReqPositionData(TradeOperationData &data)
     data.result = t->item(row, t->columnCount()-1)->text().toFloat();
 
 }
-void BB_PositionsPage::slotPositionModify()
+void BB_PositionsPage::slotPositionSetLimitPrice()
 {
-    qDebug("BB_PositionsPage::slotPositionModify()");
+    qDebug("BB_PositionsPage::slotPositionSetLimitPrice()");
     TradeOperationData data(totPosStopPrice);
     prepareReqPositionData(data);
     if (data.invalidType()) return;
+   // return;
 
     // start dialog
     APIPositionControlDialog d(data, this);
@@ -497,13 +502,13 @@ void BB_PositionsPage::slotPositionModify()
         emit signalError("Operation canceled! [MODIFY_POS]");
     }
 }
-void BB_PositionsPage::slotPositionClose()
+void BB_PositionsPage::slotPositionCloseByMarket()
 {
     qDebug("BB_PositionsPage::slotPositionClose()");
     TradeOperationData data(totClosePosByMarket);
     prepareReqPositionData(data);
     if (data.invalidType()) return;
-
+    //return;
 
     // start dialog
     APIPositionControlDialog d(data, this);
@@ -531,6 +536,8 @@ void BB_PositionsPage::sendTradePosControlReq(const TradeOperationData &data)
     m_reqData->params.clear();
     m_reqData->params.insert("category", m_category);
     m_reqData->params.insert("symbol", data.ticker);
+    m_reqData->params.insert("qty", QString::number(data.lot_size));
+
     QString side = (data.type.toLower() == "buy" ? "Sell" : "Buy");
     m_reqData->params.insert("side", side);
 
@@ -538,21 +545,22 @@ void BB_PositionsPage::sendTradePosControlReq(const TradeOperationData &data)
     {
         m_reqData->params.insert("orderType", "Limit");
         m_reqData->params.insert("timeInForce", "GTC");
-        m_reqData->params.insert("price", QString::number(data.asset_price, 'f', 2));
+        quint8 prec = (data.asset_price < 5 ? 4 : 2);
+        m_reqData->params.insert("price", QString::number(data.asset_price, 'f', prec));
+        //m_reqData->params.insert("reduceOnly", "false");
     }
-    else // close by market
+    else if (data.order_type == totClosePosByMarket)// close by market
     {
         m_reqData->params.insert("orderType", "Market");
+        m_reqData->params.insert("timeInForce", "GoodTillCancel");
+        //m_reqData->params.insert("positionIdx", QString::number(0));
+
     }
+    else {qWarning()<<QString("BB_PositionsPage - WARNING: invalid order_type[%1] ").arg(data.order_type); return;}
 
-    m_reqData->params.insert("reduceOnly", "true");
-    m_reqData->params.insert("qty", QString::number(data.lot_size));
-
-    // define positionIdx field
-    int positionIdx = (data.isBuy() ? 1 : 2);
-    if (data.ticker.contains("DOT")) positionIdx = 0;
+    int positionIdx = (data.isSell() ? 1 : 2);
     m_reqData->params.insert("positionIdx", QString::number(positionIdx));
-
+    m_reqData->params.insert("reduceOnly", "true");
 
     //send req
     emit signalMsg(m_reqData->toStr());

@@ -56,8 +56,8 @@ public slots:
 protected slots:
     virtual void slotOrderModify();
     virtual void slotOrderCancel();
-    virtual void slotPositionModify();
-    virtual void slotPositionClose();
+    virtual void slotPositionSetLimitPrice();
+    virtual void slotPositionCloseByMarket();
 
 
 };

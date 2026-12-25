@@ -55,8 +55,14 @@ public slots:
     void slotJsonReply(int, const QJsonObject&);
 
 protected slots:
-    void slotOrderBuy();
-    void slotOrderSell();
+
+    // открыть позицию сразу, по текущей рыночной цене
+    void slotOrderBuy_byMarket();
+    void slotOrderSell_byMarket();
+
+    // выставить отложенный ордер на покупку/продажу по более выгодной цене чем текущая рыночная
+    void slotOrderBuy_limitOrder();
+    void slotOrderSell_limitOrder();
 
 };
 

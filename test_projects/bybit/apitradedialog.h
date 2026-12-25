@@ -5,7 +5,7 @@
 
 
 //Orepation Type
-enum TradeOrepationType {totBuyLimit = 771, totSellLimit, totTakeProfit, totStopLoss,
+enum TradeOrepationType {totBuyLimit = 771, totSellLimit, totTakeProfit, totStopLoss, totBuyByMarket, totSellByMarket,
                          totCancel, totModify, totClosePosByMarket, totPosStopPrice, totNone = 0};
 
 //TradeOperationData
@@ -35,9 +35,12 @@ struct TradeOperationData
     bool downKind() const {return (order_type == totBuyLimit || order_type == totStopLoss);}
     bool upKind() const {return (order_type == totSellLimit || order_type == totTakeProfit);}
     bool redKind() const {return (order_type == totSellLimit || order_type == totStopLoss);}
-    bool isBuy() const {return (order_type == totBuyLimit);}
-    bool isSell() const {return (order_type == totSellLimit);}
+    bool isBuy() const {return (order_type == totBuyLimit || order_type == totBuyByMarket);}
+    bool isSell() const {return (order_type == totSellLimit || order_type == totSellByMarket);}
+    bool isMarketType() const {return (order_type == totBuyByMarket || order_type == totSellByMarket);}
+    bool isLimitType() const {return (order_type == totBuyLimit || order_type == totSellLimit);}
 
+    QString strOrderType() const;
 
 };
 
@@ -58,18 +61,17 @@ protected:
     void init();
     void updateTitle();
     void updateWidgetsSizePolicy();
-    virtual void fillLots();
     void updateKindWidget();
     void updateToStrikeWidget();
+
+    virtual quint8 precision() const; // {return 2;}
+    virtual void fillLots();
 
     QString genCustomId() const;
 
 protected slots:
     virtual void slotRecalcAwardByDeviation();
     virtual void slotApply();
-
-private:
-    quint8 precision() const {return 2;}
 
 };
 
@@ -85,6 +87,9 @@ public:
 protected:
     virtual void reinitWidgeys();
     void fillLots();
+
+    bool isByMarketType() const;
+    //virtual quint8 precision() const;
 
 protected slots:
     virtual void slotRecalcAwardByDeviation();
@@ -145,8 +150,6 @@ protected:
 
 protected slots:
     virtual void slotApply();
-
-
 
 };
 

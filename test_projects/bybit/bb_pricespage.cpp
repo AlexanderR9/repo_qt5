@@ -55,63 +55,25 @@ void BB_PricesPage::initPopupMenu()
 
     //prepare menu actions data for assets table
     QList< QPair<QString, QString> > act_list;
-    QPair<QString, QString> pair1("Buy", QString("%1/ball_green.svg").arg(path));
-    QPair<QString, QString> pair2("Sell", QString("%1/ball_red.svg").arg(path));
+    QPair<QString, QString> pair1("Buy (by market)", QString("%1/ball_green.svg").arg(path));
+    QPair<QString, QString> pair2("Sell (by market)", QString("%1/ball_red.svg").arg(path));
+    QPair<QString, QString> pair3("Buy (limit order)", QString("%1/ball_green.svg").arg(path));
+    QPair<QString, QString> pair4("Sell (limit order)", QString("%1/ball_red.svg").arg(path));
     act_list.append(pair1);
     act_list.append(pair2);
+    act_list.append(pair3);
+    act_list.append(pair4);
 
     //init popup menu actions
     m_monitTable->popupMenuActivate(act_list);
 
     //connect OWN slots to popup actions
     int i_menu = 0;
-    m_monitTable->connectSlotToPopupAction(i_menu, this, SLOT(slotOrderBuy())); i_menu++;
-    m_monitTable->connectSlotToPopupAction(i_menu, this, SLOT(slotOrderSell())); i_menu++;
+    m_monitTable->connectSlotToPopupAction(i_menu, this, SLOT(slotOrderBuy_byMarket())); i_menu++;
+    m_monitTable->connectSlotToPopupAction(i_menu, this, SLOT(slotOrderSell_byMarket())); i_menu++;
+    m_monitTable->connectSlotToPopupAction(i_menu, this, SLOT(slotOrderBuy_limitOrder())); i_menu++;
+    m_monitTable->connectSlotToPopupAction(i_menu, this, SLOT(slotOrderSell_limitOrder())); i_menu++;
 
-}
-void BB_PricesPage::slotOrderBuy()
-{
-    qDebug("BB_PricesPage::slotOrderBuy()");
-    bool ok = false;
-    TradeOperationData data(totBuyLimit);
-    prepareTradeOperationData(data, ok);
-    if (!ok) return;
-
-
-    APILinearTradeDialog d(data, this);
-    d.exec();
-    if (d.isApply())
-    {
-        qDebug("d.isApply(LONG)");
-        sendTradeReq(data);
-    }
-    else
-    {
-        qDebug("canceled operation [LONG]");
-        emit signalError("Operation canceled! [LONG]");
-    }
-}
-void BB_PricesPage::slotOrderSell()
-{
-    qDebug("BB_PricesPage::slotOrderBuy()");
-    bool ok = false;
-    TradeOperationData data(totSellLimit);
-    prepareTradeOperationData(data, ok);
-    if (!ok) return;
-
-
-    APILinearTradeDialog d(data, this);
-    d.exec();
-    if (d.isApply())
-    {
-        qDebug("d.isApply(SHORT)");
-        sendTradeReq(data);
-    }
-    else
-    {
-        qDebug("canceled operation [SHORT]");
-        emit signalError("Operation canceled! [SHORT]");
-    }
 }
 void BB_PricesPage::sendTradeReq(const TradeOperationData &data)
 {
@@ -122,17 +84,42 @@ void BB_PricesPage::sendTradeReq(const TradeOperationData &data)
 
     m_reqData->params.insert("symbol", data.ticker+QString("USDT"));
     m_reqData->params.insert("side", (data.isBuy() ? "Buy" : "Sell"));
-    m_reqData->params.insert("orderType", "Limit");
-    m_reqData->params.insert("timeInForce", "GTC");
+    m_reqData->params.insert("orderType", data.strOrderType());
     m_reqData->params.insert("qty", QString::number(data.lot_size));
-    m_reqData->params.insert("price", QString::number(data.award, 'f', 2));
+    m_reqData->params.insert("reduceOnly", "false");
+
+    int positionIdx = (data.isBuy() ? 1 : 2);
+    m_reqData->params.insert("positionIdx", QString::number(positionIdx));
+
+
+    QString link_id = QString("open_%1").arg(m_reqData->params.value("side").toLower());
+    if (data.isMarketType())
+    {
+        m_reqData->params.insert("timeInForce", "IOC");
+        link_id = QString("%1_market").arg(link_id);
+    }
+    else
+    {
+        m_reqData->params.insert("timeInForce", "GTC");
+        quint8 prec = ((data.award < 1) ? 4 : 2);
+        m_reqData->params.insert("price", QString::number(data.award, 'f', prec));
+        link_id = QString("%1_limit").arg(link_id);
+    }
+
+    /*
     int positionIdx = (data.isBuy() ? 1 : 2);
     if (data.ticker == "DOT") positionIdx = 0;
     m_reqData->params.insert("positionIdx", QString::number(positionIdx));
+    */
 
     //extra params
-    if (!data.custom_id.isEmpty())
-        m_reqData->params.insert("orderLinkId", data.custom_id);
+    //if (!data.custom_id.isEmpty())
+        //m_reqData->params.insert("orderLinkId", data.custom_id);
+
+    QTime t(QTime::currentTime());
+    link_id = QString("%1_%2").arg(link_id).arg(t.toString("hhmmss"));
+    m_reqData->params.insert("orderLinkId", link_id);
+
 
     emit signalMsg(m_reqData->toStr());
     m_reqData->outParams();
@@ -142,7 +129,7 @@ void BB_PricesPage::resetReqParams(int http_m)
 {
     m_reqData->params.clear();
     m_reqData->params.insert("category", "linear");
-    m_reqData->params.insert("baseCoin", "USDT");
+    //m_reqData->params.insert("baseCoin", "USDT");
 
     m_reqData->metod = http_m;
 }
@@ -395,4 +382,99 @@ void BB_PricesPage::prepareTradeOperationData(TradeOperationData &data, bool &ok
     data.asset_price = t->item(sel_rows.first(), PRICES_COL)->text().toFloat();
     ok = true;
 }
+
+
+//popup menu slots
+void BB_PricesPage::slotOrderBuy_byMarket()
+{
+    qDebug("BB_PricesPage::slotOrderBuy_byMarket()");
+    bool ok = false;
+    TradeOperationData data(totBuyByMarket);
+    prepareTradeOperationData(data, ok);
+    if (!ok) return;
+
+    APILinearTradeDialog d(data, this);
+    d.exec();
+    if (d.isApply())
+    {
+        qDebug("d.isApply(LONG)");
+        sendTradeReq(data);
+    }
+    else
+    {
+        qDebug("canceled operation [LONG]");
+        emit signalError("Operation canceled! [LONG]");
+    }
+}
+void BB_PricesPage::slotOrderSell_byMarket()
+{
+    qDebug("BB_PricesPage::slotOrderSell_byMarket()");
+
+    bool ok = false;
+    TradeOperationData data(totSellByMarket);
+    prepareTradeOperationData(data, ok);
+    if (!ok) return;
+
+    APILinearTradeDialog d(data, this);
+    d.exec();
+    if (d.isApply())
+    {
+        qDebug("d.isApply(SHORT)");
+        sendTradeReq(data);
+    }
+    else
+    {
+        qDebug("canceled operation [SHORT]");
+        emit signalError("Operation canceled! [SHORT]");
+    }
+}
+void BB_PricesPage::slotOrderBuy_limitOrder()
+{
+    qDebug("BB_PricesPage::slotOrderBuy_limitOrder()");
+    bool ok = false;
+    TradeOperationData data(totBuyLimit);
+    prepareTradeOperationData(data, ok);
+    if (!ok) return;
+
+
+    APILinearTradeDialog d(data, this);
+    d.exec();
+    if (d.isApply())
+    {
+        qDebug("d.isApply(LONG)");
+        sendTradeReq(data);
+    }
+    else
+    {
+        qDebug("canceled operation [LONG]");
+        emit signalError("Operation canceled! [LONG]");
+    }
+}
+void BB_PricesPage::slotOrderSell_limitOrder()
+{
+    qDebug("BB_PricesPage::slotOrderSell_limitOrder()");
+    bool ok = false;
+    TradeOperationData data(totSellLimit);
+    prepareTradeOperationData(data, ok);
+    if (!ok) return;
+
+
+    APILinearTradeDialog d(data, this);
+    d.exec();
+    if (d.isApply())
+    {
+        qDebug("d.isApply(SHORT)");
+        sendTradeReq(data);
+    }
+    else
+    {
+        qDebug("canceled operation [SHORT]");
+        emit signalError("Operation canceled! [SHORT]");
+    }
+}
+
+
+
+
+
 
